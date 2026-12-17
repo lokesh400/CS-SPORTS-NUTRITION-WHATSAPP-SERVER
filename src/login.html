@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CS Sports & Nutrition — WhatsApp Server Login</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #13222b 0%, #0b141a 70%);
+      color: #e9edef;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #111b21;
+      border: 1px solid #222e35;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(0, 168, 132, 0.14);
+      color: #00a884;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 22px; margin-bottom: 6px; }
+    p { font-size: 14px; color: #8696a0; margin-bottom: 22px; line-height: 1.5; }
+    label { display: block; font-size: 13px; color: #aebac1; margin-bottom: 8px; font-weight: 600; }
+    input[type="password"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #2a3942;
+      background: #202c33;
+      color: #e9edef;
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    input[type="password"]:focus { border-color: #00a884; }
+    button {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #00a884;
+      color: #0b141a;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover { background: #06cf9c; }
+    .error {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">CS Sports & Nutrition</span>
+    <h1>WhatsApp Gateway</h1>
+    <p>Enter your Admin Passkey (<code>API_KEY</code>) to manage QR pairing, order alerts, and the customer chatbot.</p>
+    <div id="errorBox" class="error"></div>
+    <form method="POST" action="/api/auth/login">
+      <label for="passkey">Admin Passkey</label>
+      <input id="passkey" name="passkey" type="password" placeholder="Enter API_KEY" required autofocus />
+      <button type="submit">Unlock Dashboard</button>
+    </form>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get('error');
+    if (err) {
+      const box = document.getElementById('errorBox');
+      box.textContent = err;
+      box.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

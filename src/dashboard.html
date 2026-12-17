@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CS Sports & Nutrition — WhatsApp Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b141a;
+      color: #e9edef;
+      min-height: 100vh;
+    }
+    header {
+      background: #111b21;
+      border-bottom: 1px solid #222e35;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: #202c33;
+      color: #aebac1;
+    }
+    .pill.open { background: rgba(0, 168, 132, 0.16); color: #00a884; }
+    .pill.qr { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .pill.disconnected { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    main {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: #111b21;
+      border: 1px solid #222e35;
+      border-radius: 14px;
+      padding: 20px;
+    }
+    h2 { font-size: 16px; margin-bottom: 12px; color: #e9edef; }
+    .muted { font-size: 13px; color: #8696a0; line-height: 1.5; }
+    .qr-box {
+      margin: 16px 0;
+      min-height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #202c33;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .qr-box img { max-width: 220px; border-radius: 8px; background: #fff; padding: 8px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-primary { background: #00a884; color: #0b141a; }
+    .btn-secondary { background: #202c33; color: #e9edef; border: 1px solid #2a3942; }
+    .btn-danger { background: #7f1d1d; color: #fecaca; }
+    label { display: block; font-size: 12px; color: #aebac1; margin: 12px 0 6px; font-weight: 600; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #2a3942;
+      background: #202c33;
+      color: #e9edef;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    pre {
+      margin-top: 12px;
+      background: #0b141a;
+      border: 1px solid #222e35;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      color: #d1d7db;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .feedback { margin-top: 10px; font-size: 13px; color: #00a884; }
+    .feedback.err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>CS Sports & Nutrition — WhatsApp Server</span>
+      <span id="statusPill" class="pill">Checking...</span>
+    </div>
+    <form method="POST" action="/api/auth/logout">
+      <button type="submit" class="btn-secondary">Sign Out</button>
+    </form>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>WhatsApp Connection & QR Pairing</h2>
+      <p id="statusDetail" class="muted">Loading status...</p>
+      <div id="qrBox" class="qr-box">
+        <span class="muted">Waiting for status...</span>
+      </div>
+      <div class="row">
+        <button class="btn-primary" onclick="reconnectWA()">Reconnect Session</button>
+        <button class="btn-danger" onclick="disconnectWA()">Logout WhatsApp</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Send Test Message</h2>
+      <p class="muted">Dispatch a WhatsApp message directly via this server.</p>
+      <label for="toPhone">Recipient Phone (10 digits or with 91)</label>
+      <input id="toPhone" type="text" placeholder="e.g. 9582340505" />
+      <label for="msgBody">Message</label>
+      <textarea id="msgBody" placeholder="Hello from CS Sports & Nutrition!"></textarea>
+      <div class="row">
+        <button class="btn-primary" onclick="sendTestMsg()">Send Message</button>
+      </div>
+      <div id="sendFeedback" class="feedback"></div>
+    </section>
+
+    <section class="card">
+      <h2>Customer Chatbot Simulator</h2>
+      <p class="muted">Test how the CS Sports & Nutrition WhatsApp bot replies to customer messages.</p>
+      <label for="simInput">Customer Message</label>
+      <input id="simInput" type="text" placeholder="e.g. hi, whey protein price, cod, order status" />
+      <div class="row">
+        <button class="btn-primary" onclick="simulateChat()">Simulate Reply</button>
+      </div>
+      <pre id="simOutput">Bot reply preview will appear here...</pre>
+    </section>
+  </main>
+
+  <script>
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (res.status === 401) { window.location.href = '/'; return; }
+        const data = await res.json();
+        const pill = document.getElementById('statusPill');
+        pill.textContent = (data.status || 'unknown').toUpperCase() + (data.phone ? ' (' + data.phone + ')' : '');
+        pill.className = 'pill ' + (data.status === 'open' ? 'open' : data.status === 'qr' ? 'qr' : 'disconnected');
+        document.getElementById('statusDetail').textContent = data.statusDetail || '';
+
+        const qrBox = document.getElementById('qrBox');
+        if (data.connected) {
+          qrBox.innerHTML = '<div style="color:#00a884;font-weight:700;">WhatsApp Connected' + (data.phone ? '<br>' + data.phone : '') + '</div>';
+        } else if (data.qr) {
+          qrBox.innerHTML = '<img src="' + data.qr + '" alt="WhatsApp QR Code" />';
+        } else {
+          qrBox.innerHTML = '<span class="muted">' + (data.lastError || data.statusDetail || 'Connecting...') + '</span>';
+        }
+      } catch (e) {
+        document.getElementById('statusDetail').textContent = 'Failed to fetch status: ' + e.message;
+      }
+    }
+
+    async function reconnectWA() {
+      await fetch('/api/dashboard/reconnect', { method: 'POST' });
+      refreshStatus();
+    }
+
+    async function disconnectWA() {
+      if (!confirm('Log out WhatsApp and clear saved session?')) return;
+      await fetch('/api/dashboard/disconnect', { method: 'POST' });
+      refreshStatus();
+    }
+
+    async function sendTestMsg() {
+      const to = document.getElementById('toPhone').value.trim();
+      const message = document.getElementById('msgBody').value.trim();
+      const fb = document.getElementById('sendFeedback');
+      fb.className = 'feedback';
+      fb.textContent = 'Sending...';
+      try {
+        const res = await fetch('/api/dashboard/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to, message })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to send');
+        fb.textContent = 'Sent successfully to +' + (data.data?.to || to);
+      } catch (e) {
+        fb.className = 'feedback err';
+        fb.textContent = e.message;
+      }
+    }
+
+    async function simulateChat() {
+      const text = document.getElementById('simInput').value;
+      const out = document.getElementById('simOutput');
+      const res = await fetch('/api/simulate-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+      out.textContent = data.reply || data.error || 'No response';
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 4000);
+  </script>
+</body>
+</html>

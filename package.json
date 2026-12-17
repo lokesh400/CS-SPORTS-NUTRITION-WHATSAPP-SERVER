@@ -1,0 +1,21 @@
+{
+  "name": "cs-sports-whatsapp-server",
+  "version": "1.0.0",
+  "description": "Standalone WhatsApp Web Server & Customer Chatbot for CS Sports & Nutrition using Baileys and PostgreSQL",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.12",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.1",
+    "pg": "^8.13.1",
+    "pino": "^9.5.0",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
