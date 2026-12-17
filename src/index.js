@@ -387,13 +387,22 @@ async function startServer() {
   });
 }
 
+let isShutdownInProgress = false;
+
 async function handleShutdown(signal) {
+  if (isShutdownInProgress) return;
+  isShutdownInProgress = true;
   console.log(`[SERVER] Received ${signal}. Shutting down gracefully...`);
   try {
     await gracefulShutdown();
   } catch (_) {}
   try {
-    if (serverInstance) serverInstance.close();
+    if (serverInstance) {
+      await Promise.race([
+        new Promise((resolve) => serverInstance.close(resolve)),
+        new Promise((resolve) => setTimeout(resolve, 3000))
+      ]);
+    }
     await pool.end();
   } catch (_) {}
   process.exit(0);

@@ -3,12 +3,13 @@ const {
   DisconnectReason,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
-  Browsers
+  Browsers,
+  DEFAULT_CONNECTION_CONFIG
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const QRCode = require('qrcode');
 const { pool } = require('./db');
-const { usePostgresAuthState } = require('./auth');
+const { usePostgresAuthState, flushAuthWrites } = require('./auth');
 const { handleChatbotMessage } = require('./chatbot');
 
 const CLIENT_NAME = process.env.CLIENT_NAME || 'CS Sports & Nutrition';
@@ -50,16 +51,32 @@ function clearTimers() {
   }
 }
 
-function cleanupSocket() {
+function cleanupSocket(graceful = false) {
   if (sock) {
     try {
       sock.ev.removeAllListeners();
+      if (graceful && typeof sock.end === 'function') {
+        sock.end(undefined);
+      }
       if (sock.ws && typeof sock.ws.close === 'function') {
         sock.ws.close();
       }
     } catch (_) {}
     sock = null;
   }
+}
+
+async function getSafeBaileysVersion() {
+  try {
+    const result = await Promise.race([
+      fetchLatestBaileysVersion(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Version fetch timeout')), 8000))
+    ]);
+    if (result?.version) return result.version;
+  } catch (err) {
+    console.warn('[WHATSAPP] Could not fetch latest Baileys version, using built-in default:', err.message);
+  }
+  return DEFAULT_CONNECTION_CONFIG.version;
 }
 
 async function acquireSessionLock() {
@@ -84,8 +101,8 @@ async function acquireSessionLock() {
       } catch (_) {}
       lockClient = null;
     }
-    console.warn('[WHATSAPP] Advisory lock check failed (continuing):', err.message);
-    return true;
+    console.warn('[WHATSAPP] Advisory lock check failed (will retry):', err.message);
+    return false;
   }
 }
 
@@ -157,7 +174,7 @@ async function connectToWhatsApp() {
     const { state, saveCreds, clearAuth } = await usePostgresAuthState();
     clearAuthFn = clearAuth;
 
-    const { version } = await fetchLatestBaileysVersion();
+    const version = await getSafeBaileysVersion();
     const logger = pino({ level: 'silent' });
 
     cleanupSocket();
@@ -240,6 +257,9 @@ async function connectToWhatsApp() {
           scheduleReconnect(3000, 'WhatsApp logged out. Generating fresh QR...');
         } else if (statusCode === DisconnectReason.restartRequired) {
           scheduleReconnect(1000, 'Restart required by WhatsApp. Reconnecting...');
+        } else if (statusCode === DisconnectReason.connectionReplaced) {
+          await releaseSessionLock();
+          scheduleReconnect(15000, 'Session replaced by another instance. Waiting 15s before reconnecting...');
         } else {
           scheduleReconnect(5000, `Disconnected (${reasonMsg}). Reconnecting in 5s...`);
         }
@@ -323,7 +343,12 @@ async function forceReconnect() {
 async function gracefulShutdown() {
   isShuttingDown = true;
   clearTimers();
-  cleanupSocket();
+  cleanupSocket(true);
+  try {
+    await flushAuthWrites();
+  } catch (err) {
+    console.error('[WHATSAPP] Error flushing auth writes during shutdown:', err.message);
+  }
   await releaseSessionLock();
   console.log('[WHATSAPP] Graceful shutdown completed (session preserved in PostgreSQL).');
 }
