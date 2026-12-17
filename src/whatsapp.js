@@ -182,14 +182,12 @@ async function connectToWhatsApp() {
     const activeSock = makeWASocket({
       version,
       logger,
-      auth: {
-        creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, logger)
-      },
-      browser: Browsers.ubuntu('Chrome'),
+      auth: state,
+      browser: [CLIENT_NAME, 'Chrome', '120.0.0'],
       printQRInTerminal: false,
       markOnlineOnConnect: true,
       syncFullHistory: false,
+      generateHighQualityLinkPreview: false,
       connectTimeoutMs: 60000,
       defaultQueryTimeoutMs: 60000,
       keepAliveIntervalMs: 25000
@@ -373,21 +371,34 @@ async function sendWhatsAppMessage(to, message, imageUrl = null) {
     throw new Error('Invalid phone number provided.');
   }
 
-  const jid = `${cleanNumber}@s.whatsapp.net`;
+  let jid = `${cleanNumber}@s.whatsapp.net`;
+  try {
+    const [result] = await sock.onWhatsApp(cleanNumber);
+    if (result?.exists && result?.jid) {
+      jid = result.jid;
+    }
+  } catch (lookupErr) {
+    console.warn('[WHATSAPP] onWhatsApp lookup warning:', lookupErr.message);
+  }
 
   let sent;
-  if (imageUrl && typeof imageUrl === 'string' && imageUrl.startsWith('http')) {
-    try {
-      sent = await sock.sendMessage(jid, {
-        image: { url: imageUrl },
-        caption: message
-      });
-    } catch (imgErr) {
-      console.warn('[WHATSAPP] Image send failed, falling back to text:', imgErr.message);
+  try {
+    if (imageUrl && typeof imageUrl === 'string' && imageUrl.startsWith('http')) {
+      try {
+        sent = await sock.sendMessage(jid, {
+          image: { url: imageUrl },
+          caption: message
+        });
+      } catch (imgErr) {
+        console.warn('[WHATSAPP] Image send failed, falling back to text:', imgErr.message);
+        sent = await sock.sendMessage(jid, { text: message });
+      }
+    } else {
       sent = await sock.sendMessage(jid, { text: message });
     }
-  } else {
-    sent = await sock.sendMessage(jid, { text: message });
+  } catch (sendErr) {
+    console.error('[WHATSAPP] sendMessage failed:', sendErr.message, sendErr.data || '');
+    throw sendErr;
   }
 
   return {
