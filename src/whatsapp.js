@@ -188,6 +188,7 @@ async function connectToWhatsApp() {
       markOnlineOnConnect: true,
       syncFullHistory: false,
       generateHighQualityLinkPreview: false,
+      getMessage: async () => ({ conversation: '' }),
       connectTimeoutMs: 60000,
       defaultQueryTimeoutMs: 60000,
       keepAliveIntervalMs: 25000

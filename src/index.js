@@ -408,6 +408,14 @@ async function handleShutdown(signal) {
   process.exit(0);
 }
 
+process.on('unhandledRejection', (reason) => {
+  console.error('[SERVER] Unhandled Rejection (kept alive):', reason?.message || reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[SERVER] Uncaught Exception (kept alive):', err?.message || err);
+});
+
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));
 
